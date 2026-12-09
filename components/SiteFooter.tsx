@@ -20,12 +20,21 @@ export function SiteFooter() {
     <footer className="mt-16 border-t border-[#E0E2E0] bg-white dark:border-[#2E3440] dark:bg-[#1B1F27]">
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
         <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-          <div>
-            <p className="text-sm font-display font-semibold text-[#1F1F1F] dark:text-[#E8EAED]">
-              VZ Profile · profile.vz.gay
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-[#444746] dark:text-[#A8B0BC]">
-              {t.footerOrg}
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm text-[#444746] dark:text-[#A8B0BC]">
+              <a
+                href={VZ_LINKS.portal}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-display font-bold text-[#1F1F1F] hover:text-[#0B57D0] dark:text-[#E8EAED] dark:hover:text-[#8AB4F8]"
+              >
+                vz.gay
+              </a>
+              <span aria-hidden="true">·</span>
+              <span>{t.footerOrg}</span>
+            </div>
+            <p className="text-xs text-[#444746]/80 dark:text-[#A8B0BC]/80">
+              {t.footerUmbrellaNote}
             </p>
           </div>
 
@@ -88,30 +97,78 @@ export function SiteFooter() {
           </div>
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#E0E2E0] pt-6 text-xs text-[#444746] dark:border-[#2E3440] dark:text-[#A8B0BC]">
-          <a href={VZ_LINKS.terms} target="_blank" rel="noopener noreferrer" className="hover:text-[#0B57D0] dark:hover:text-[#8AB4F8]">
+        <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-[#E0E2E0] pt-6 text-xs sm:text-sm text-[#444746] dark:border-[#2E3440] dark:text-[#A8B0BC]">
+          <a
+            href={VZ_LINKS.terms}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="whitespace-nowrap transition-colors hover:text-[#1F1F1F] dark:hover:text-white"
+          >
             {t.footerTerms}
           </a>
-          <a href={VZ_LINKS.privacy} target="_blank" rel="noopener noreferrer" className="hover:text-[#0B57D0] dark:hover:text-[#8AB4F8]">
+          <a
+            href={VZ_LINKS.privacy}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="whitespace-nowrap transition-colors hover:text-[#1F1F1F] dark:hover:text-white"
+          >
             {t.footerPrivacy}
           </a>
-          <a href={VZ_LINKS.abuse} target="_blank" rel="noopener noreferrer" className="hover:text-[#0B57D0] dark:hover:text-[#8AB4F8]">
+          <a
+            href={VZ_LINKS.abuse}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="whitespace-nowrap font-medium text-[#1F1F1F] transition-colors hover:text-[#0B57D0] dark:text-[#E8EAED] dark:hover:text-[#8AB4F8]"
+          >
             {t.footerAbuse}
           </a>
-          <a href={VZ_LINKS.myAccount} target="_blank" rel="noopener noreferrer" className="hover:text-[#0B57D0] dark:hover:text-[#8AB4F8]">
+          <a
+            href={VZ_LINKS.myAccount}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="whitespace-nowrap transition-colors hover:text-[#1F1F1F] dark:hover:text-white"
+          >
             {t.footerMyAccount}
           </a>
-          <a href={VZ_LINKS.support} target="_blank" rel="noopener noreferrer" className="hover:text-[#0B57D0] dark:hover:text-[#8AB4F8]">
+          <a
+            href={VZ_LINKS.support}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="whitespace-nowrap transition-colors hover:text-[#1F1F1F] dark:hover:text-white"
+          >
             {t.footerSupport}
           </a>
-          <a href={VZ_LINKS.search} target="_blank" rel="noopener noreferrer" className="hover:text-[#0B57D0] dark:hover:text-[#8AB4F8]">
+          <a
+            href={VZ_LINKS.search}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="whitespace-nowrap transition-colors hover:text-[#1F1F1F] dark:hover:text-white"
+          >
             {t.footerSearch}
           </a>
-          <a href={VZ_LINKS.files} target="_blank" rel="noopener noreferrer" className="hover:text-[#0B57D0] dark:hover:text-[#8AB4F8]">
+          <a
+            href={VZ_LINKS.files}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="whitespace-nowrap transition-colors hover:text-[#1F1F1F] dark:hover:text-white"
+          >
             {t.footerFiles}
           </a>
-          <a href="https://www.vz.gay" target="_blank" rel="noopener noreferrer" className="hover:text-[#0B57D0] dark:hover:text-[#8AB4F8]">
-            vz.gay
+          <a
+            href={VZ_LINKS.sponsor}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="whitespace-nowrap transition-colors hover:text-[#1F1F1F] dark:hover:text-white"
+          >
+            {t.footerSponsor}
+          </a>
+          <a
+            href={VZ_LINKS.founder}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="whitespace-nowrap transition-colors hover:text-[#1F1F1F] dark:hover:text-white"
+          >
+            {t.footerFounder}
           </a>
         </div>
       </div>

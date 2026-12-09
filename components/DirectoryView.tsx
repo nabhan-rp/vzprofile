@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { usePreferences } from './PreferencesContext';
 import { CoverArtwork, ProfileAvatar } from './VzLogo';
+import { buildClientHeaders } from './ProfileCreatorModals';
 import { CATEGORY_LABELS, UI_COPY } from '@/lib/i18n';
 import { useStoredStringList } from '@/lib/use-client-storage';
 import {
@@ -73,6 +74,17 @@ export function DirectoryView({
     updateJoinedCommunities((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
+    void fetch('/api/v1/social/interact', {
+      method: 'POST',
+      headers: buildClientHeaders(true),
+      keepalive: true,
+      body: JSON.stringify({
+        kind: 'community_join',
+        targetId: id,
+      }),
+    }).catch(() => {
+      // Keep optimistic state if offline
+    });
   };
 
   const spotlight = profiles[0] ?? null;

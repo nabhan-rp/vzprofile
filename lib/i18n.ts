@@ -8,9 +8,11 @@ export const VZ_LINKS = {
   support: 'https://support.vz.gay',
   search: 'https://search.vz.gay',
   files: 'https://files.vz.gay',
-  terms: 'https://www.vz.gay/terms',
-  privacy: 'https://www.vz.gay/privacy',
-  abuse: 'https://support.vz.gay/abuse',
+  terms: 'https://www.vz.gay/legal/terms',
+  privacy: 'https://www.vz.gay/legal/privacy',
+  abuse: 'https://www.vz.gay/legal/abuse',
+  sponsor: 'https://jajanserver.com',
+  founder: 'http://nabhanrp.me',
 };
 
 export const CATEGORY_LABELS: Record<DirectoryCategory, { id: string; en: string }> = {
@@ -101,6 +103,7 @@ export const UI_COPY: Record<
     themeLight: string;
     themeDark: string;
     footerOrg: string;
+    footerUmbrellaNote: string;
     footerTerms: string;
     footerPrivacy: string;
     footerAbuse: string;
@@ -108,6 +111,8 @@ export const UI_COPY: Record<
     footerSupport: string;
     footerSearch: string;
     footerFiles: string;
+    footerSponsor: string;
+    footerFounder: string;
     verifiedCreator: string;
     noPostsYet: string;
     communityModalModerator: string;
@@ -197,6 +202,8 @@ export const UI_COPY: Record<
     themeLight: 'Terang',
     themeDark: 'Gelap',
     footerOrg: 'vz.gay & jajanserver.com di bawah naungan PT Galeri Langkah Bahagia Yuwana (galbay).',
+    footerUmbrellaNote:
+      'Portal navigasi utama ekosistem SaaS multi-fitur · PT Galeri Langkah Bahagia Yuwana (galbay)',
     footerTerms: 'Syarat & Ketentuan',
     footerPrivacy: 'Kebijakan Privasi',
     footerAbuse: 'Lapor Abuse / DMCA',
@@ -204,6 +211,8 @@ export const UI_COPY: Record<
     footerSupport: 'Support',
     footerSearch: 'VZ Search',
     footerFiles: 'VZ Files',
+    footerSponsor: 'jajanserver.com (galbay)',
+    footerFounder: 'nabhanrp.me',
     verifiedCreator: 'Profil Terverifikasi VZ',
     noPostsYet: 'Belum ada postingan publik untuk koleksi ini.',
     communityModalModerator: 'Moderator Komunitas',
@@ -291,14 +300,18 @@ export const UI_COPY: Record<
     themeSystem: 'System',
     themeLight: 'Light',
     themeDark: 'Dark',
-    footerOrg: 'vz.gay & jajanserver.com operated by PT Galeri Langkah Bahagia Yuwana (galbay).',
+    footerOrg: 'vz.gay & jajanserver.com under PT Galeri Langkah Bahagia Yuwana (galbay).',
+    footerUmbrellaNote:
+      'Main navigation portal for the multi-feature SaaS ecosystem · PT Galeri Langkah Bahagia Yuwana (galbay)',
     footerTerms: 'Terms of Service',
     footerPrivacy: 'Privacy Policy',
-    footerAbuse: 'Report Abuse / DMCA',
+    footerAbuse: 'Abuse / DMCA',
     footerMyAccount: 'MyAccount',
     footerSupport: 'Support',
     footerSearch: 'VZ Search',
     footerFiles: 'VZ Files',
+    footerSponsor: 'jajanserver.com (galbay)',
+    footerFounder: 'nabhanrp.me',
     verifiedCreator: 'Verified VZ Profile',
     noPostsYet: 'No public posts in this collection yet.',
     communityModalModerator: 'Community Moderator',

@@ -11,6 +11,8 @@ import {
   safeJsonLdStringify,
 } from '@/lib/profile-utils';
 
+export const dynamic = 'force-dynamic';
+
 type TabParam = 'posts' | 'collections' | 'communities' | 'about';
 
 function parseTabParam(raw: string | string[] | undefined): TabParam {

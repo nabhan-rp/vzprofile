@@ -14,8 +14,26 @@ APP_URL = "https://profile.vz.gay"
 NEXT_PUBLIC_VZ_PORTAL_URL = "https://www.vz.gay"
 NEXT_PUBLIC_VZ_ACCOUNTS_URL = "https://accounts.vz.gay"
 NEXT_PUBLIC_VZ_MYACCOUNT_URL = "https://myaccount.vz.gay"
+VZ_ACCOUNTS_USERINFO_URL = "https://accounts.vz.gay/api/auth/oauth2/userinfo"
 
-# Plug-and-play read-only Service Binding to myaccount.vz.gay (vzdashboard)
+# 1. Dedicated D1 Database for Public Social Data (Posts, Collections, Communities, +1, Follows, Covers)
+# Core private profile/identity stays exclusively in vzdashboard-db (myaccount.vz.gay).
+[[d1_databases]]
+binding = "VZPROFILE_DB"
+database_name = "vzprofile-db"
+database_id = "REPLACE_WITH_VZPROFILE_D1_DATABASE_ID"
+
+# 2. KV Namespace for Edge Profile Caching & Public REST API Rate Limiting
+[[kv_namespaces]]
+binding = "VZPROFILE_CACHE"
+id = "REPLACE_WITH_VZPROFILE_KV_NAMESPACE_ID"
+
+# 3. R2 Bucket for Public Cover Banners & Post Media (Direct File & Direct URL-to-R2 Streaming)
+[[r2_buckets]]
+binding = "VZPROFILE_MEDIA"
+bucket_name = "vzprofile-media"
+
+# 4. Read-Only Service Binding to myaccount.vz.gay (vzdashboard) for Core Identity & Privacy Flags
 [[services]]
 binding = "VZDASHBOARD"
 service = "vzdashboard"

@@ -113,21 +113,34 @@ export function CoverArtwork({
   priority?: boolean;
   className?: string;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const failed = Boolean(coverUrl && failedUrl === coverUrl);
 
   if (coverUrl && !failed) {
+    const isDynamicApiMedia = coverUrl.startsWith('/api/');
     return (
       <div className={`relative overflow-hidden bg-[#1B1F27] ${className}`}>
-        <Image
-          src={coverUrl}
-          alt={alt}
-          fill
-          priority={priority}
-          sizes="(max-width: 768px) 100vw, 1152px"
-          referrerPolicy="no-referrer"
-          onError={() => setFailed(true)}
-          className="object-cover"
-        />
+        {isDynamicApiMedia ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={coverUrl}
+            alt={alt}
+            referrerPolicy="no-referrer"
+            onError={() => setFailedUrl(coverUrl)}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <Image
+            src={coverUrl}
+            alt={alt}
+            fill
+            priority={priority}
+            sizes="(max-width: 768px) 100vw, 1152px"
+            referrerPolicy="no-referrer"
+            onError={() => setFailedUrl(coverUrl)}
+            className="object-cover"
+          />
+        )}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-black/10 to-transparent"

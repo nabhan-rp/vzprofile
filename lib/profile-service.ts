@@ -1,3 +1,4 @@
+import { getCloudflareEnv } from './cloudflare-env';
 import {
   applyPrivacyFilter,
   normalizeHandle,
@@ -8,6 +9,7 @@ import {
   RETIRED_SLUGS,
   SEED_PROFILES,
 } from './seed-profiles';
+import { getProfileSocialOverlay } from './social-store';
 import type {
   DirectoryCommunityHighlight,
   PublicProfile,
@@ -33,7 +35,12 @@ interface VzDashboardPublicPayload {
     location?: string;
     websiteUrl?: string;
     showEcosystemBadges?: boolean;
-    socialLinks?: Array<{ id?: string; platform?: string; label?: string; url?: string }>;
+    socialLinks?: Array<{
+      id?: string;
+      platform?: string;
+      label?: string;
+      url?: string;
+    }>;
   };
 }
 
@@ -46,7 +53,6 @@ function getAllowedUpstreamEndpoint(): string | null {
       return null;
     }
     const host = parsed.hostname.toLowerCase();
-    // Allow official vz.gay internal/production hosts only (prevents SSRF)
     const isAllowedHost =
       host === 'vzdashboard.internal' ||
       host === 'myaccount.vz.gay' ||
@@ -61,20 +67,42 @@ function getAllowedUpstreamEndpoint(): string | null {
 async function fetchFromVzDashboard(
   cleanSlug: string
 ): Promise<PublicProfileLookupResult | null> {
-  const secret = process.env.INTERNAL_RPC_SECRET?.trim();
-  const endpoint = getAllowedUpstreamEndpoint();
-  if (!endpoint || !secret) return null;
+  const cfEnv = getCloudflareEnv();
+  const secret = (
+    cfEnv.INTERNAL_RPC_SECRET ||
+    process.env.INTERNAL_RPC_SECRET ||
+    ''
+  ).trim();
+  if (!secret) return null;
 
   try {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-VZ-Internal-Secret': secret,
-      },
-      body: JSON.stringify({ slug: cleanSlug }),
-      next: { revalidate: 60 },
-    });
+    let response: Response;
+    if (cfEnv.VZDASHBOARD) {
+      // Preferred Cloudflare Workers path: zero-latency internal Service Binding
+      response = await cfEnv.VZDASHBOARD.fetch(
+        'https://vzdashboard.internal/internal/v1/profile/public',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-VZ-Internal-Secret': secret,
+          },
+          body: JSON.stringify({ slug: cleanSlug }),
+        }
+      );
+    } else {
+      const endpoint = getAllowedUpstreamEndpoint();
+      if (!endpoint) return null;
+      response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-VZ-Internal-Secret': secret,
+        },
+        body: JSON.stringify({ slug: cleanSlug }),
+        next: { revalidate: 60 },
+      });
+    }
 
     const data = (await response.json()) as VzDashboardPublicPayload;
 
@@ -82,7 +110,9 @@ async function fetchFromVzDashboard(
       return {
         status: 'retired',
         slug: cleanSlug,
-        replacedBySlug: data.replacedBySlug ? normalizeHandle(data.replacedBySlug) : null,
+        replacedBySlug: data.replacedBySlug
+          ? normalizeHandle(data.replacedBySlug)
+          : null,
       };
     }
 
@@ -163,9 +193,62 @@ async function fetchFromVzDashboard(
 }
 
 /**
+ * Merges read-only identity data from vzdashboard (or curated profiles) with live public
+ * social data stored in dedicated D1 (`vzprofile-db`) & R2 (`vzprofile-media`).
+ */
+async function mergePublicSocialData(
+  base: PublicProfile
+): Promise<PublicProfile> {
+  const overlay = await getProfileSocialOverlay(base.publicSlug);
+
+  const existingCollectionIds = new Set(base.collections.map((c) => c.id));
+  const mergedCollections = [
+    ...overlay.extraCollections.filter((c) => !existingCollectionIds.has(c.id)),
+    ...base.collections,
+  ].map((col) => ({
+    ...col,
+    followersCount:
+      col.followersCount + (overlay.collectionFollowerDeltas[col.id] ?? 0),
+  }));
+
+  const existingPostIds = new Set(base.posts.map((p) => p.id));
+  const mergedPosts = [
+    ...overlay.extraPosts.filter((p) => !existingPostIds.has(p.id)),
+    ...base.posts,
+  ].map((post) => ({
+    ...post,
+    plusOnes: post.plusOnes + (overlay.postPlusOneDeltas[post.id] ?? 0),
+  }));
+
+  // Update collection post counts accurately
+  const postCountByCol = new Map<string, number>();
+  for (const post of mergedPosts) {
+    if (post.collectionId) {
+      postCountByCol.set(
+        post.collectionId,
+        (postCountByCol.get(post.collectionId) ?? 0) + 1
+      );
+    }
+  }
+  const finalCollections = mergedCollections.map((col) => ({
+    ...col,
+    postCount: Math.max(col.postCount, postCountByCol.get(col.id) ?? 0),
+  }));
+
+  return {
+    ...base,
+    coverUrl: overlay.cover?.coverUrl ?? base.coverUrl,
+    coverTone: overlay.cover?.coverTone ?? base.coverTone,
+    followersCount: base.followersCount + overlay.followerDelta,
+    collections: finalCollections,
+    posts: mergedPosts,
+  };
+}
+
+/**
  * Resolves a public profile by handle (`nabhan`, `@nabhan`, etc.).
- * Queries vzdashboard internal read-only endpoint when configured,
- * and seamlessly resolves curated profiles locally when running standalone.
+ * Combines read-only core identity (from VZDASHBOARD Service Binding or seed)
+ * with dedicated public social records (from VZPROFILE_DB D1 + VZPROFILE_MEDIA R2).
  */
 export async function lookupPublicProfile(
   rawHandle: string
@@ -175,9 +258,13 @@ export async function lookupPublicProfile(
     return { status: 'invalid', raw: rawHandle };
   }
 
-  // 1. Try live vzdashboard internal endpoint when configured in Cloudflare/production
+  // 1. Read-only core identity & privacy flags from myaccount.vz.gay (vzdashboard)
   const upstream = await fetchFromVzDashboard(cleanSlug);
   if (upstream) {
+    if (upstream.status === 'ok') {
+      const merged = await mergePublicSocialData(upstream.profile);
+      return { status: 'ok', profile: applyPrivacyFilter(merged) };
+    }
     return upstream;
   }
 
@@ -191,9 +278,11 @@ export async function lookupPublicProfile(
     };
   }
 
-  // 3. Look up in curated profiles
+  // 3. Curated showcase profiles + dedicated social overlay
   const found = SEED_PROFILES.find(
-    (p) => p.publicSlug.toLowerCase() === cleanSlug || p.username.toLowerCase() === cleanSlug
+    (p) =>
+      p.publicSlug.toLowerCase() === cleanSlug ||
+      p.username.toLowerCase() === cleanSlug
   );
 
   if (!found) {
@@ -204,25 +293,19 @@ export async function lookupPublicProfile(
     return { status: 'private', slug: cleanSlug };
   }
 
+  const merged = await mergePublicSocialData(found);
   return {
     status: 'ok',
-    profile: applyPrivacyFilter(found),
+    profile: applyPrivacyFilter(merged),
   };
 }
 
-/**
- * Returns all public profiles opted into the public directory,
- * strictly filtered through each owner's privacy settings.
- */
 export function getPublicDirectoryProfiles(): PublicProfile[] {
   return SEED_PROFILES.filter(
     (p) => p.visibility === 'public' && p.allowVerifiedPublicDirectory
   ).map(applyPrivacyFilter);
 }
 
-/**
- * Returns profiles eligible for sitemap.xml indexing.
- */
 export function getIndexableProfiles(): PublicProfile[] {
   return SEED_PROFILES.filter(
     (p) =>
@@ -232,18 +315,13 @@ export function getIndexableProfiles(): PublicProfile[] {
   ).map(applyPrivacyFilter);
 }
 
-/**
- * Returns public communities highlighted in the directory.
- */
 export function getDirectoryCommunities(): DirectoryCommunityHighlight[] {
   return DIRECTORY_COMMUNITIES;
 }
 
-/**
- * Resolves canonical base URL for SEO tags, OpenGraph, and sitemap.
- */
 export function getCanonicalBaseUrl(): string {
-  const envUrl = process.env.APP_URL?.trim();
+  const cfEnv = getCloudflareEnv();
+  const envUrl = (cfEnv.APP_URL || process.env.APP_URL || '').trim();
   if (envUrl) {
     const safe = sanitizeExternalUrl(envUrl);
     if (safe) return safe.replace(/\/+$/, '');

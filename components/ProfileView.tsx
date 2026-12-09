@@ -7,16 +7,19 @@ import { motion } from 'motion/react';
 import {
   ArrowLeft,
   Calendar,
+  Camera,
   Check,
   CheckCircle2,
   Copy,
   ExternalLink,
   FolderKanban,
+  FolderPlus,
   Globe,
   Link2,
   Mail,
   MapPin,
   MessageSquare,
+  PenSquare,
   Repeat2,
   Share2,
   UserCheck,
@@ -26,6 +29,12 @@ import {
 } from 'lucide-react';
 import { usePreferences } from './PreferencesContext';
 import { CoverArtwork, ProfileAvatar } from './VzLogo';
+import {
+  buildClientHeaders,
+  CoverPhotoModal,
+  NewCollectionModal,
+  NewPostModal,
+} from './ProfileCreatorModals';
 import { CATEGORY_LABELS, UI_COPY, VZ_LINKS } from '@/lib/i18n';
 import { useStoredStringList } from '@/lib/use-client-storage';
 import {
@@ -59,6 +68,10 @@ export function ProfileView({
     initialCollectionId
   );
 
+  const [coverUrl, setCoverUrl] = useState<string | null>(profile.coverUrl);
+  const [posts, setPosts] = useState(profile.posts);
+  const [collections, setCollections] = useState(profile.collections);
+
   const [followedUsers, updateFollowedUsers] = useStoredStringList(
     FOLLOWED_PROFILES_KEY
   );
@@ -71,6 +84,9 @@ export function ProfileView({
   const isFollowing = followedUsers.includes(profile.publicSlug);
 
   const [shareOpen, setShareOpen] = useState(false);
+  const [coverModalOpen, setCoverModalOpen] = useState(false);
+  const [newPostModalOpen, setNewPostModalOpen] = useState(false);
+  const [newCollectionModalOpen, setNewCollectionModalOpen] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [lightboxImage, setLightboxImage] = useState<{
     src: string;
@@ -82,6 +98,9 @@ export function ProfileView({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setShareOpen(false);
+        setCoverModalOpen(false);
+        setNewPostModalOpen(false);
+        setNewCollectionModalOpen(false);
         setLightboxImage(null);
       }
     };
@@ -89,12 +108,31 @@ export function ProfileView({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  const syncInteraction = (
+    kind: 'post_plus_one' | 'profile_follow' | 'collection_follow',
+    targetId: string
+  ) => {
+    void fetch('/api/v1/social/interact', {
+      method: 'POST',
+      headers: buildClientHeaders(true),
+      keepalive: true,
+      body: JSON.stringify({
+        kind,
+        targetId,
+        ownerSlug: profile.publicSlug,
+      }),
+    }).catch(() => {
+      // Keep optimistic state if offline
+    });
+  };
+
   const toggleFollow = () => {
     updateFollowedUsers((prev) =>
       prev.includes(profile.publicSlug)
         ? prev.filter((slug) => slug !== profile.publicSlug)
         : Array.from(new Set([...prev, profile.publicSlug]))
     );
+    syncInteraction('profile_follow', profile.publicSlug);
   };
 
   const togglePlusOne = (postId: string) => {
@@ -103,6 +141,7 @@ export function ProfileView({
         ? prev.filter((id) => id !== postId)
         : [...prev, postId]
     );
+    syncInteraction('post_plus_one', postId);
   };
 
   const toggleCollectionFollow = (collectionId: string) => {
@@ -111,6 +150,7 @@ export function ProfileView({
         ? prev.filter((id) => id !== collectionId)
         : [...prev, collectionId]
     );
+    syncInteraction('collection_follow', collectionId);
   };
 
   const handleCopy = async (text: string, key: string) => {
@@ -126,14 +166,14 @@ export function ProfileView({
   };
 
   const visiblePosts = useMemo(() => {
-    if (!selectedCollectionId) return profile.posts;
-    return profile.posts.filter((post) => post.collectionId === selectedCollectionId);
-  }, [profile.posts, selectedCollectionId]);
+    if (!selectedCollectionId) return posts;
+    return posts.filter((post) => post.collectionId === selectedCollectionId);
+  }, [posts, selectedCollectionId]);
 
   const activeCollection = useMemo(() => {
     if (!selectedCollectionId) return null;
-    return profile.collections.find((c) => c.id === selectedCollectionId) ?? null;
-  }, [profile.collections, selectedCollectionId]);
+    return collections.find((c) => c.id === selectedCollectionId) ?? null;
+  }, [collections, selectedCollectionId]);
 
   const displayFollowers = profile.followersCount + (isFollowing ? 1 : 0);
   const headline = locale === 'id' ? profile.headline : profile.headlineEn;
@@ -146,8 +186,8 @@ export function ProfileView({
   );
 
   const tabs: Array<{ id: ProfileTab; label: string; count?: number }> = [
-    { id: 'posts', label: t.tabPosts, count: profile.posts.length },
-    { id: 'collections', label: t.tabCollections, count: profile.collections.length },
+    { id: 'posts', label: t.tabPosts, count: posts.length },
+    { id: 'collections', label: t.tabCollections, count: collections.length },
     { id: 'communities', label: t.tabCommunities, count: profile.communities.length },
     { id: 'about', label: t.tabAbout },
   ];
@@ -179,13 +219,23 @@ export function ProfileView({
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
         className="overflow-hidden rounded-2xl border border-[#E0E2E0] bg-white dark:border-[#2E3440] dark:bg-[#1B1F27]"
       >
-        <CoverArtwork
-          coverUrl={profile.coverUrl}
-          alt={`${profile.displayName} cover`}
-          tone={profile.coverTone}
-          priority
-          className="h-48 w-full sm:h-64 lg:h-72"
-        />
+        <div className="relative">
+          <CoverArtwork
+            coverUrl={coverUrl}
+            alt={`${profile.displayName} cover`}
+            tone={profile.coverTone}
+            priority
+            className="h-48 w-full sm:h-64 lg:h-72"
+          />
+          <button
+            type="button"
+            onClick={() => setCoverModalOpen(true)}
+            className="absolute bottom-3 right-3 inline-flex h-9 items-center gap-1.5 rounded-lg bg-black/60 px-3 text-xs font-medium text-white backdrop-blur-xs transition-colors hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:bottom-4 sm:right-4"
+          >
+            <Camera className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{locale === 'id' ? 'Ubah Sampul' : 'Change Cover'}</span>
+          </button>
+        </div>
 
         <div className="px-5 pb-6 sm:px-8">
           <div className="-mt-14 flex flex-col gap-4 sm:-mt-16 sm:flex-row sm:items-end sm:justify-between">
@@ -367,25 +417,40 @@ export function ProfileView({
             role="tabpanel"
             aria-labelledby="tab-posts"
           >
-            {activeCollection && (
-              <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E0E2E0] bg-white px-4 py-3 text-sm dark:border-[#2E3440] dark:bg-[#1B1F27]">
-                <span className="text-[#444746] dark:text-[#A8B0BC]">
-                  {t.showingCollectionFilter}{' '}
-                  <strong className="font-semibold text-[#1F1F1F] dark:text-[#E8EAED]">
-                    {locale === 'id'
-                      ? activeCollection.title
-                      : activeCollection.titleEn}
-                  </strong>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedCollectionId(null)}
-                  className="text-xs font-medium text-[#0B57D0] hover:underline dark:text-[#8AB4F8]"
-                >
-                  {t.clearFilter}
-                </button>
-              </div>
-            )}
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              {activeCollection ? (
+                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#E0E2E0] bg-white px-4 py-2 text-sm dark:border-[#2E3440] dark:bg-[#1B1F27]">
+                  <span className="text-[#444746] dark:text-[#A8B0BC]">
+                    {t.showingCollectionFilter}{' '}
+                    <strong className="font-semibold text-[#1F1F1F] dark:text-[#E8EAED]">
+                      {locale === 'id'
+                        ? activeCollection.title
+                        : activeCollection.titleEn}
+                    </strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCollectionId(null)}
+                    className="text-xs font-medium text-[#0B57D0] hover:underline dark:text-[#8AB4F8]"
+                  >
+                    {t.clearFilter}
+                  </button>
+                </div>
+              ) : (
+                <p className="text-xs font-medium text-[#444746] tabular-nums dark:text-[#A8B0BC]">
+                  {visiblePosts.length} {t.postsLabel}
+                </p>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setNewPostModalOpen(true)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#747775] bg-white px-3.5 text-xs font-medium text-[#1F1F1F] transition-colors hover:bg-[#F0F4F9] whitespace-nowrap dark:border-[#5E6470] dark:bg-[#1B1F27] dark:text-[#E8EAED] dark:hover:bg-[#252A34]"
+              >
+                <PenSquare className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{locale === 'id' ? 'Tulis Postingan' : 'New Post'}</span>
+              </button>
+            </div>
 
             {visiblePosts.length > 0 ? (
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -465,15 +530,25 @@ export function ProfileView({
                           aria-label={`Perbesar gambar: ${post.imageAlt || titleText || profile.displayName}`}
                           className="relative aspect-[16/9] w-full overflow-hidden bg-[#F0F4F9] text-left focus-visible:outline-2 focus-visible:outline-[#0B57D0] dark:bg-[#252A34]"
                         >
-                          <Image
-                            src={post.imageUrl}
-                            alt={post.imageAlt || titleText || profile.displayName}
-                            fill
-                            priority={Boolean(post.pinned)}
-                            sizes="(max-width: 768px) 100vw, 50vw"
-                            referrerPolicy="no-referrer"
-                            className="object-cover transition-transform duration-300 hover:scale-[1.02]"
-                          />
+                          {post.imageUrl.startsWith('/api/') ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={post.imageUrl}
+                              alt={post.imageAlt || titleText || profile.displayName}
+                              referrerPolicy="no-referrer"
+                              className="h-full w-full object-cover transition-transform duration-300 hover:scale-[1.02]"
+                            />
+                          ) : (
+                            <Image
+                              src={post.imageUrl}
+                              alt={post.imageAlt || titleText || profile.displayName}
+                              fill
+                              priority={Boolean(post.pinned)}
+                              sizes="(max-width: 768px) 100vw, 50vw"
+                              referrerPolicy="no-referrer"
+                              className="object-cover transition-transform duration-300 hover:scale-[1.02]"
+                            />
+                          )}
                         </button>
                       )}
 
@@ -542,80 +617,95 @@ export function ProfileView({
             id="panel-collections"
             role="tabpanel"
             aria-labelledby="tab-collections"
-            className="grid grid-cols-1 gap-5 md:grid-cols-2"
           >
-            {profile.collections.length > 0 ? (
-              profile.collections.map((col) => {
-                const colFollowed = followedCollections.includes(col.id);
-                const colFollowers = col.followersCount + (colFollowed ? 1 : 0);
-                return (
-                  <article
-                    key={col.id}
-                    className="flex flex-col overflow-hidden rounded-2xl border border-[#E0E2E0] bg-white dark:border-[#2E3440] dark:bg-[#1B1F27]"
-                  >
-                    <CoverArtwork
-                      coverUrl={col.coverImage}
-                      alt={locale === 'id' ? col.title : col.titleEn}
-                      tone={col.accentTone}
-                      className="h-36 w-full"
-                    />
-                    <div className="flex flex-1 flex-col p-5">
-                      <div className="flex items-center gap-1.5 text-xs text-[#444746] dark:text-[#A8B0BC]">
-                        <FolderKanban className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{CATEGORY_LABELS[col.category][locale]}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="tabular-nums">
-                          {col.postCount} {t.postsLabel}
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span className="tabular-nums">
-                          {formatCompactCount(colFollowers, locale)} {t.followersLabel}
-                        </span>
-                      </div>
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <p className="text-xs font-medium text-[#444746] tabular-nums dark:text-[#A8B0BC]">
+                {collections.length} {t.tabCollections}
+              </p>
+              <button
+                type="button"
+                onClick={() => setNewCollectionModalOpen(true)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#747775] bg-white px-3.5 text-xs font-medium text-[#1F1F1F] transition-colors hover:bg-[#F0F4F9] whitespace-nowrap dark:border-[#5E6470] dark:bg-[#1B1F27] dark:text-[#E8EAED] dark:hover:bg-[#252A34]"
+              >
+                <FolderPlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{locale === 'id' ? 'Buat Koleksi' : 'New Collection'}</span>
+              </button>
+            </div>
 
-                      <h2 className="mt-2 font-display text-lg font-semibold text-[#1F1F1F] dark:text-[#E8EAED]">
-                        {locale === 'id' ? col.title : col.titleEn}
-                      </h2>
-                      <p className="mt-1.5 text-sm leading-relaxed text-[#444746] dark:text-[#A8B0BC]">
-                        {locale === 'id' ? col.description : col.descriptionEn}
-                      </p>
-
-                      <div className="mt-5 flex flex-wrap items-center justify-between gap-2.5 border-t border-[#E0E2E0] pt-4 dark:border-[#2E3440]">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedCollectionId(col.id);
-                            setActiveTab('posts');
-                          }}
-                          className="inline-flex h-9 items-center text-xs font-medium text-[#0B57D0] hover:underline dark:text-[#8AB4F8]"
-                        >
-                          {t.viewCollectionPosts} →
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => toggleCollectionFollow(col.id)}
-                          aria-pressed={colFollowed}
-                          className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                            colFollowed
-                              ? 'bg-[#D3E3FD] text-[#0842A0] dark:bg-[#004A77] dark:text-[#D3E3FD]'
-                              : 'border border-[#747775] text-[#1F1F1F] hover:bg-[#F0F4F9] dark:border-[#5E6470] dark:text-[#E8EAED] dark:hover:bg-[#252A34]'
-                          }`}
-                        >
-                          {colFollowed && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
-                          <span>
-                            {colFollowed ? t.followingCollection : t.followCollection}
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+              {collections.length > 0 ? (
+                collections.map((col) => {
+                  const colFollowed = followedCollections.includes(col.id);
+                  const colFollowers = col.followersCount + (colFollowed ? 1 : 0);
+                  return (
+                    <article
+                      key={col.id}
+                      className="flex flex-col overflow-hidden rounded-2xl border border-[#E0E2E0] bg-white dark:border-[#2E3440] dark:bg-[#1B1F27]"
+                    >
+                      <CoverArtwork
+                        coverUrl={col.coverImage}
+                        alt={locale === 'id' ? col.title : col.titleEn}
+                        tone={col.accentTone}
+                        className="h-36 w-full"
+                      />
+                      <div className="flex flex-1 flex-col p-5">
+                        <div className="flex items-center gap-1.5 text-xs text-[#444746] dark:text-[#A8B0BC]">
+                          <FolderKanban className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{CATEGORY_LABELS[col.category][locale]}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="tabular-nums">
+                            {col.postCount} {t.postsLabel}
                           </span>
-                        </button>
+                          <span aria-hidden="true">·</span>
+                          <span className="tabular-nums">
+                            {formatCompactCount(colFollowers, locale)} {t.followersLabel}
+                          </span>
+                        </div>
+
+                        <h2 className="mt-2 font-display text-lg font-semibold text-[#1F1F1F] dark:text-[#E8EAED]">
+                          {locale === 'id' ? col.title : col.titleEn}
+                        </h2>
+                        <p className="mt-1.5 text-sm leading-relaxed text-[#444746] dark:text-[#A8B0BC]">
+                          {locale === 'id' ? col.description : col.descriptionEn}
+                        </p>
+
+                        <div className="mt-5 flex flex-wrap items-center justify-between gap-2.5 border-t border-[#E0E2E0] pt-4 dark:border-[#2E3440]">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedCollectionId(col.id);
+                              setActiveTab('posts');
+                            }}
+                            className="inline-flex h-9 items-center text-xs font-medium text-[#0B57D0] hover:underline dark:text-[#8AB4F8]"
+                          >
+                            {t.viewCollectionPosts} →
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => toggleCollectionFollow(col.id)}
+                            aria-pressed={colFollowed}
+                            className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                              colFollowed
+                                ? 'bg-[#D3E3FD] text-[#0842A0] dark:bg-[#004A77] dark:text-[#D3E3FD]'
+                                : 'border border-[#747775] text-[#1F1F1F] hover:bg-[#F0F4F9] dark:border-[#5E6470] dark:text-[#E8EAED] dark:hover:bg-[#252A34]'
+                            }`}
+                          >
+                            {colFollowed && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                            <span>
+                              {colFollowed ? t.followingCollection : t.followCollection}
+                            </span>
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  </article>
-                );
-              })
-            ) : (
-              <div className="col-span-full rounded-2xl border border-[#E0E2E0] bg-white p-10 text-center text-sm text-[#444746] dark:border-[#2E3440] dark:bg-[#1B1F27] dark:text-[#A8B0BC]">
-                {t.noPostsYet}
-              </div>
-            )}
+                    </article>
+                  );
+                })
+              ) : (
+                <div className="col-span-full rounded-2xl border border-[#E0E2E0] bg-white p-10 text-center text-sm text-[#444746] dark:border-[#2E3440] dark:bg-[#1B1F27] dark:text-[#A8B0BC]">
+                  {t.noPostsYet}
+                </div>
+              )}
+            </div>
           </section>
         )}
 
@@ -957,17 +1047,27 @@ export function ProfileView({
           </button>
 
           <div
-            className="relative h-[70vh] w-full max-w-5xl"
+            className="relative flex h-[70vh] w-full max-w-5xl items-center justify-center"
             onClick={(e) => e.stopPropagation()}
           >
-            <Image
-              src={lightboxImage.src}
-              alt={lightboxImage.alt}
-              fill
-              sizes="100vw"
-              referrerPolicy="no-referrer"
-              className="object-contain"
-            />
+            {lightboxImage.src.startsWith('/api/') ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={lightboxImage.src}
+                alt={lightboxImage.alt}
+                referrerPolicy="no-referrer"
+                className="max-h-full max-w-full object-contain"
+              />
+            ) : (
+              <Image
+                src={lightboxImage.src}
+                alt={lightboxImage.alt}
+                fill
+                sizes="100vw"
+                referrerPolicy="no-referrer"
+                className="object-contain"
+              />
+            )}
           </div>
           {lightboxImage.caption && (
             <p className="mt-4 max-w-2xl text-center text-sm text-white/90">
@@ -975,6 +1075,45 @@ export function ProfileView({
             </p>
           )}
         </div>
+      )}
+
+      {/* Cover Photo Modal (Direct Upload or Direct Image Link) */}
+      {coverModalOpen && (
+        <CoverPhotoModal
+          slug={profile.publicSlug}
+          onClose={() => setCoverModalOpen(false)}
+          onCoverUpdated={(newUrl) => setCoverUrl(newUrl)}
+        />
+      )}
+
+      {/* New Public Post Modal */}
+      {newPostModalOpen && (
+        <NewPostModal
+          slug={profile.publicSlug}
+          collections={collections}
+          onClose={() => setNewPostModalOpen(false)}
+          onPostCreated={(newPost) => {
+            setPosts((prev) => [newPost, ...prev]);
+            setCollections((prev) =>
+              prev.map((c) =>
+                c.id === newPost.collectionId
+                  ? { ...c, postCount: c.postCount + 1 }
+                  : c
+              )
+            );
+          }}
+        />
+      )}
+
+      {/* New Collection Modal */}
+      {newCollectionModalOpen && (
+        <NewCollectionModal
+          slug={profile.publicSlug}
+          onClose={() => setNewCollectionModalOpen(false)}
+          onCollectionCreated={(newCol) => {
+            setCollections((prev) => [newCol, ...prev]);
+          }}
+        />
       )}
     </div>
   );
