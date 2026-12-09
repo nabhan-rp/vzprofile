@@ -17,23 +17,38 @@ import type {
   SocialLink,
 } from './types';
 
-interface VzDashboardPublicPayload {
+export interface VzDashboardPublicPayload {
   ok: boolean;
   error?: string;
   replacedBySlug?: string | null;
   profile?: {
     ownerSub?: string;
     publicSlug: string;
-    visibility: 'public' | 'unlisted' | 'private';
-    allowSearchIndexing: boolean;
+    visibility?: 'public' | 'unlisted' | 'private';
+    isPublic?: boolean;
+    allowSearchIndexing?: boolean;
+    searchEngineIndexed?: boolean;
     displayName: string;
     username: string;
+    pronouns?: string | null;
+    verified?: boolean;
     vzMail?: string | null;
+    email?: string | null;
     avatarUrl?: string | null;
     headline?: string;
     bio?: string;
-    location?: string;
-    websiteUrl?: string;
+    location?: string | null;
+    websiteUrl?: string | null;
+    showAvatar?: boolean;
+    showBio?: boolean;
+    showPronouns?: boolean;
+    showLocation?: boolean;
+    showWebsite?: boolean;
+    showEmail?: boolean;
+    showVzMail?: boolean;
+    showSocials?: boolean;
+    showSocialLinks?: boolean;
+    showVerifiedBadges?: boolean;
     showEcosystemBadges?: boolean;
     socialLinks?: Array<{
       id?: string;
@@ -41,7 +56,207 @@ interface VzDashboardPublicPayload {
       label?: string;
       url?: string;
     }>;
+    socials?: Array<{
+      id?: string;
+      platform?: string;
+      label?: string;
+      url?: string;
+    }>;
   };
+}
+
+function getPublicMyAccountOrigin(): string {
+  const cfEnv = getCloudflareEnv();
+  const raw = (
+    cfEnv.NEXT_PUBLIC_VZ_MYACCOUNT_URL ||
+    process.env.NEXT_PUBLIC_VZ_MYACCOUNT_URL ||
+    'https://myaccount.vz.gay'
+  ).trim();
+  const safe = sanitizeExternalUrl(raw);
+  return (safe || 'https://myaccount.vz.gay').replace(/\/+$/, '');
+}
+
+/**
+ * Rewrites internal Service Binding avatar origins (https://vzdashboard.internal/api/avatar/...)
+ * into browser-reachable public origins (https://myaccount.vz.gay/api/avatar/...).
+ */
+export function resolveDashboardAvatarUrl(
+  rawUrl: string | null | undefined,
+  publicOrigin = 'https://myaccount.vz.gay'
+): string | null {
+  if (!rawUrl || typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('/api/avatar/')) {
+    return `${publicOrigin.replace(/\/+$/, '')}${trimmed}`;
+  }
+  const safe = sanitizeExternalUrl(trimmed);
+  if (!safe) return null;
+  try {
+    const parsed = new URL(safe);
+    if (parsed.hostname.toLowerCase() === 'vzdashboard.internal') {
+      return `${publicOrigin.replace(/\/+$/, '')}${parsed.pathname}${parsed.search}`;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Maps a raw `/internal/v1/profile/public` response from `vzdashboard` into a strictly
+ * privacy-filtered `PublicProfileLookupResult`. Supports both `vzdashboard` canonical field
+ * names (`visibility`, `allowSearchIndexing`, `vzMail`, `socialLinks`, `showEcosystemBadges`)
+ * and alias flags (`isPublic`, `searchEngineIndexed`, `showPronouns`, `showEmail`, `showSocials`, `showVerifiedBadges`).
+ */
+export function mapVzDashboardPayload(
+  status: number,
+  data: VzDashboardPublicPayload,
+  cleanSlug: string,
+  myAccountOrigin = 'https://myaccount.vz.gay'
+): PublicProfileLookupResult {
+  if (status === 410 || data.error === 'SLUG_RETIRED') {
+    return {
+      status: 'retired',
+      slug: cleanSlug,
+      replacedBySlug: data.replacedBySlug
+        ? normalizeHandle(data.replacedBySlug)
+        : null,
+    };
+  }
+
+  if (status === 404 || !data.ok || !data.profile) {
+    if (data.error === 'PROFILE_PRIVATE') {
+      return { status: 'private', slug: cleanSlug };
+    }
+    return { status: 'not_found', slug: cleanSlug };
+  }
+
+  const remote = data.profile;
+  if (remote.visibility === 'private' || remote.isPublic === false) {
+    return { status: 'private', slug: cleanSlug };
+  }
+
+  const resolvedVisibility: 'public' | 'unlisted' =
+    remote.visibility === 'unlisted' ? 'unlisted' : 'public';
+
+  const resolvedIndexing =
+    typeof remote.searchEngineIndexed === 'boolean'
+      ? remote.searchEngineIndexed
+      : Boolean(remote.allowSearchIndexing ?? true);
+
+  const rawSocials = remote.socialLinks ?? remote.socials ?? [];
+  const safeSocials: SocialLink[] = rawSocials
+    .map((item, idx) => {
+      const validUrl = sanitizeExternalUrl(item.url);
+      if (!validUrl) return null;
+      return {
+        id: item.id || `remote-social-${idx}`,
+        platform: item.platform || 'Link',
+        label: item.label || validUrl.replace(/^https?:\/\//, ''),
+        url: validUrl,
+      };
+    })
+    .filter((s): s is SocialLink => s !== null);
+
+  const resolvedAvatar = resolveDashboardAvatarUrl(
+    remote.avatarUrl,
+    myAccountOrigin
+  );
+  const resolvedEmail = remote.vzMail ?? remote.email ?? null;
+
+  const showAvatar =
+    typeof remote.showAvatar === 'boolean'
+      ? remote.showAvatar
+      : Boolean(resolvedAvatar);
+  const showBio =
+    typeof remote.showBio === 'boolean' ? remote.showBio : Boolean(remote.bio);
+  const showPronouns =
+    typeof remote.showPronouns === 'boolean'
+      ? remote.showPronouns
+      : Boolean(remote.pronouns);
+  const showLocation =
+    typeof remote.showLocation === 'boolean'
+      ? remote.showLocation
+      : Boolean(remote.location);
+  const showWebsite =
+    typeof remote.showWebsite === 'boolean'
+      ? remote.showWebsite
+      : Boolean(remote.websiteUrl);
+  const showEmail =
+    typeof remote.showEmail === 'boolean'
+      ? remote.showEmail
+      : typeof remote.showVzMail === 'boolean'
+        ? remote.showVzMail
+        : Boolean(resolvedEmail);
+  const showSocialLinks =
+    typeof remote.showSocials === 'boolean'
+      ? remote.showSocials
+      : typeof remote.showSocialLinks === 'boolean'
+        ? remote.showSocialLinks
+        : safeSocials.length > 0;
+  const showVerifiedBadges =
+    typeof remote.showVerifiedBadges === 'boolean'
+      ? remote.showVerifiedBadges
+      : typeof remote.showEcosystemBadges === 'boolean'
+        ? remote.showEcosystemBadges
+        : true;
+  const showEcosystemBadges =
+    typeof remote.showEcosystemBadges === 'boolean'
+      ? remote.showEcosystemBadges
+      : showVerifiedBadges;
+
+  const mapped: PublicProfile = {
+    publicSlug: remote.publicSlug,
+    username: remote.username,
+    displayName: remote.displayName || remote.username,
+    pronouns: remote.pronouns || null,
+    verified:
+      typeof remote.verified === 'boolean'
+        ? remote.verified
+        : showVerifiedBadges,
+    accountType: 'personal',
+    category: 'creator',
+    visibility: resolvedVisibility,
+    allowSearchIndexing: resolvedIndexing,
+    allowVerifiedPublicDirectory: resolvedVisibility === 'public',
+    avatarUrl: resolvedAvatar,
+    coverUrl: null,
+    coverTone: 'cobalt',
+    headline: remote.headline || '',
+    headlineEn: remote.headline || '',
+    bio: remote.bio || '',
+    bioEn: remote.bio || '',
+    story: remote.bio || '',
+    storyEn: remote.bio || '',
+    location: remote.location || null,
+    websiteUrl: sanitizeExternalUrl(remote.websiteUrl),
+    vzMail: resolvedEmail,
+    birthDate: null,
+    joinedYear: new Date().getFullYear(),
+    followersCount: 0,
+    followingCount: 0,
+    totalViewsLabel: '0',
+    privacy: {
+      showAvatar,
+      showBio,
+      showPronouns,
+      showLocation,
+      showWebsite,
+      showSocialLinks,
+      showEcosystemBadges,
+      showVerifiedBadges,
+      showVzMail: showEmail,
+      showBirthdayMode: 'hidden',
+    },
+    socialLinks: safeSocials,
+    ecosystemPresence: [],
+    collections: [],
+    posts: [],
+    communities: [],
+  };
+
+  return { status: 'ok', profile: applyPrivacyFilter(mapped) };
 }
 
 function getAllowedUpstreamEndpoint(): string | null {
@@ -79,6 +294,7 @@ async function fetchFromVzDashboard(
     let response: Response;
     if (cfEnv.VZDASHBOARD) {
       // Preferred Cloudflare Workers path: zero-latency internal Service Binding
+      // Matches nabhan-rp/vzdashboard POST contract, with automatic GET ?slug= fallback if 405
       response = await cfEnv.VZDASHBOARD.fetch(
         'https://vzdashboard.internal/internal/v1/profile/public',
         {
@@ -90,6 +306,17 @@ async function fetchFromVzDashboard(
           body: JSON.stringify({ slug: cleanSlug }),
         }
       );
+      if (response.status === 405) {
+        response = await cfEnv.VZDASHBOARD.fetch(
+          `https://vzdashboard.internal/internal/v1/profile/public?slug=${encodeURIComponent(cleanSlug)}`,
+          {
+            method: 'GET',
+            headers: {
+              'X-VZ-Internal-Secret': secret,
+            },
+          }
+        );
+      }
     } else {
       const endpoint = getAllowedUpstreamEndpoint();
       if (!endpoint) return null;
@@ -102,91 +329,27 @@ async function fetchFromVzDashboard(
         body: JSON.stringify({ slug: cleanSlug }),
         next: { revalidate: 60 },
       });
+      if (response.status === 405) {
+        response = await fetch(
+          `${endpoint}?slug=${encodeURIComponent(cleanSlug)}`,
+          {
+            method: 'GET',
+            headers: {
+              'X-VZ-Internal-Secret': secret,
+            },
+            next: { revalidate: 60 },
+          }
+        );
+      }
     }
 
     const data = (await response.json()) as VzDashboardPublicPayload;
-
-    if (response.status === 410 || data.error === 'SLUG_RETIRED') {
-      return {
-        status: 'retired',
-        slug: cleanSlug,
-        replacedBySlug: data.replacedBySlug
-          ? normalizeHandle(data.replacedBySlug)
-          : null,
-      };
-    }
-
-    if (response.status === 404 || !data.ok || !data.profile) {
-      if (data.error === 'PROFILE_PRIVATE') {
-        return { status: 'private', slug: cleanSlug };
-      }
-      return { status: 'not_found', slug: cleanSlug };
-    }
-
-    const remote = data.profile;
-    if (remote.visibility === 'private') {
-      return { status: 'private', slug: cleanSlug };
-    }
-
-    const safeSocials: SocialLink[] = (remote.socialLinks ?? [])
-      .map((item, idx) => {
-        const validUrl = sanitizeExternalUrl(item.url);
-        if (!validUrl) return null;
-        return {
-          id: item.id || `remote-social-${idx}`,
-          platform: item.platform || 'Link',
-          label: item.label || validUrl.replace(/^https?:\/\//, ''),
-          url: validUrl,
-        };
-      })
-      .filter((s): s is SocialLink => s !== null);
-
-    const mapped: PublicProfile = {
-      publicSlug: remote.publicSlug,
-      username: remote.username,
-      displayName: remote.displayName || remote.username,
-      pronouns: null,
-      verified: true,
-      accountType: 'personal',
-      category: 'creator',
-      visibility: remote.visibility,
-      allowSearchIndexing: Boolean(remote.allowSearchIndexing),
-      allowVerifiedPublicDirectory: remote.visibility === 'public',
-      avatarUrl: sanitizeExternalUrl(remote.avatarUrl),
-      coverUrl: null,
-      coverTone: 'cobalt',
-      headline: remote.headline || '',
-      headlineEn: remote.headline || '',
-      bio: remote.bio || '',
-      bioEn: remote.bio || '',
-      story: remote.bio || '',
-      storyEn: remote.bio || '',
-      location: remote.location || null,
-      websiteUrl: sanitizeExternalUrl(remote.websiteUrl),
-      vzMail: remote.vzMail || null,
-      birthDate: null,
-      joinedYear: new Date().getFullYear(),
-      followersCount: 0,
-      followingCount: 0,
-      totalViewsLabel: '0',
-      privacy: {
-        showAvatar: Boolean(remote.avatarUrl),
-        showBio: Boolean(remote.bio),
-        showLocation: Boolean(remote.location),
-        showWebsite: Boolean(remote.websiteUrl),
-        showSocialLinks: safeSocials.length > 0,
-        showEcosystemBadges: Boolean(remote.showEcosystemBadges),
-        showVzMail: Boolean(remote.vzMail),
-        showBirthdayMode: 'hidden',
-      },
-      socialLinks: safeSocials,
-      ecosystemPresence: [],
-      collections: [],
-      posts: [],
-      communities: [],
-    };
-
-    return { status: 'ok', profile: applyPrivacyFilter(mapped) };
+    return mapVzDashboardPayload(
+      response.status,
+      data,
+      cleanSlug,
+      getPublicMyAccountOrigin()
+    );
   } catch {
     return null;
   }

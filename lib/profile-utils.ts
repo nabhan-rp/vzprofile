@@ -110,6 +110,8 @@ export function applyPrivacyFilter(profile: PublicProfile): PublicProfile {
 
   return {
     ...profile,
+    pronouns: profile.privacy.showPronouns === false ? null : (profile.pronouns ?? null),
+    verified: profile.privacy.showVerifiedBadges === false ? false : profile.verified,
     avatarUrl: profile.privacy.showAvatar ? profile.avatarUrl : null,
     bio: profile.privacy.showBio ? profile.bio : '',
     bioEn: profile.privacy.showBio ? profile.bioEn : '',

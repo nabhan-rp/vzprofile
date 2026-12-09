@@ -79,10 +79,12 @@ export interface ProfileCommunity {
 export interface PrivacyFlags {
   showAvatar: boolean;
   showBio: boolean;
+  showPronouns?: boolean;
   showLocation: boolean;
   showWebsite: boolean;
   showSocialLinks: boolean;
   showEcosystemBadges: boolean;
+  showVerifiedBadges?: boolean;
   showVzMail: boolean;
   showBirthdayMode: BirthdayDisplayMode;
 }

@@ -14,6 +14,8 @@ import {
   getIndexableProfiles,
   getPublicDirectoryProfiles,
   lookupPublicProfile,
+  mapVzDashboardPayload,
+  resolveDashboardAvatarUrl,
 } from './profile-service';
 import { SEED_PROFILES } from './seed-profiles';
 
@@ -132,4 +134,90 @@ test('formatCompactCount formats counts cleanly in ID and EN', () => {
   assert.equal(formatCompactCount(840, 'id'), '840');
   assert.equal(formatCompactCount(1842, 'id'), '1,8 rb');
   assert.equal(formatCompactCount(1842, 'en'), '1.8K');
+});
+
+test('resolveDashboardAvatarUrl rewrites vzdashboard.internal origin to public myaccount.vz.gay', () => {
+  assert.equal(
+    resolveDashboardAvatarUrl(
+      'https://vzdashboard.internal/api/avatar/sub-1/avatar.webp',
+      'https://myaccount.vz.gay'
+    ),
+    'https://myaccount.vz.gay/api/avatar/sub-1/avatar.webp'
+  );
+  assert.equal(
+    resolveDashboardAvatarUrl('/api/avatar/sub-2/pic.png', 'https://myaccount.vz.gay'),
+    'https://myaccount.vz.gay/api/avatar/sub-2/pic.png'
+  );
+  assert.equal(resolveDashboardAvatarUrl('javascript:alert(1)'), null);
+});
+
+test('mapVzDashboardPayload honors all privacy flags, searchEngineIndexed, 410 tombstone, and 404 private', () => {
+  const retired = mapVzDashboardPayload(
+    410,
+    { ok: false, error: 'SLUG_RETIRED', replacedBySlug: 'nabhan-baru' },
+    'nabhan-lama'
+  );
+  assert.equal(retired.status, 'retired');
+  if (retired.status === 'retired') {
+    assert.equal(retired.replacedBySlug, 'nabhan-baru');
+  }
+
+  const priv = mapVzDashboardPayload(
+    200,
+    {
+      ok: true,
+      profile: {
+        publicSlug: 'secret',
+        username: 'secret',
+        displayName: 'Hidden Person',
+        isPublic: false,
+      },
+    },
+    'secret'
+  );
+  assert.equal(priv.status, 'private');
+
+  const ok = mapVzDashboardPayload(
+    200,
+    {
+      ok: true,
+      profile: {
+        publicSlug: 'rina',
+        username: 'rina',
+        displayName: 'Rina Kusuma',
+        pronouns: 'she/her',
+        bio: 'Hidden bio',
+        location: 'Bandung',
+        websiteUrl: 'https://rina.example.com',
+        email: 'rina@imy.li',
+        avatarUrl: 'https://vzdashboard.internal/api/avatar/u1/av.jpg',
+        isPublic: true,
+        searchEngineIndexed: false,
+        showBio: false,
+        showPronouns: false,
+        showLocation: true,
+        showWebsite: false,
+        showEmail: false,
+        showSocials: false,
+        showVerifiedBadges: false,
+        socials: [{ platform: 'Web', url: 'https://rina.example.com' }],
+      },
+    },
+    'rina'
+  );
+  assert.equal(ok.status, 'ok');
+  if (ok.status === 'ok') {
+    assert.equal(ok.profile.allowSearchIndexing, false);
+    assert.equal(ok.profile.bio, '');
+    assert.equal(ok.profile.pronouns, null);
+    assert.equal(ok.profile.location, 'Bandung');
+    assert.equal(ok.profile.websiteUrl, null);
+    assert.equal(ok.profile.vzMail, null);
+    assert.equal(ok.profile.socialLinks.length, 0);
+    assert.equal(ok.profile.verified, false);
+    assert.equal(
+      ok.profile.avatarUrl,
+      'https://myaccount.vz.gay/api/avatar/u1/av.jpg'
+    );
+  }
 });

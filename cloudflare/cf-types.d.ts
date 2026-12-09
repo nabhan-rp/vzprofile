@@ -63,4 +63,6 @@ export interface VzProfileCfEnv {
   APP_URL?: string;
   /** Optional OIDC userinfo endpoint on accounts.vz.gay for verifying Bearer tokens on writes. */
   VZ_ACCOUNTS_USERINFO_URL?: string;
+  /** Public base URL of myaccount.vz.gay for browser-reachable avatar URLs. */
+  NEXT_PUBLIC_VZ_MYACCOUNT_URL?: string;
 }
