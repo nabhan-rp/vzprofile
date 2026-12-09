@@ -1,0 +1,23 @@
+# Cloudflare Workers deployment config for VZ Profile (profile.vz.gay)
+# Compatible with @opennextjs/cloudflare
+name = "vzprofile"
+main = ".open-next/worker.js"
+compatibility_date = "2025-05-01"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = ".open-next/assets"
+binding = "ASSETS"
+
+[vars]
+APP_URL = "https://profile.vz.gay"
+NEXT_PUBLIC_VZ_PORTAL_URL = "https://www.vz.gay"
+NEXT_PUBLIC_VZ_ACCOUNTS_URL = "https://accounts.vz.gay"
+NEXT_PUBLIC_VZ_MYACCOUNT_URL = "https://myaccount.vz.gay"
+
+# Plug-and-play read-only Service Binding to myaccount.vz.gay (vzdashboard)
+[[services]]
+binding = "VZDASHBOARD"
+service = "vzdashboard"
+
+# Configure INTERNAL_RPC_SECRET via: npx wrangler secret put INTERNAL_RPC_SECRET

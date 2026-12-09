@@ -1,0 +1,6 @@
+{
+  "name": "VZ Profile",
+  "description": "Profil publik akun VZ di profile.vz.gay — ruang identitas digital, koleksi kurasi, komunitas, dan tautan lintas ekosistem VZ.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

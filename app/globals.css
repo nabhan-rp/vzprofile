@@ -1,0 +1,84 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --vz-canvas: #F8FAFD;
+    --vz-surface: #FFFFFF;
+    --vz-surface-subtle: #F0F4F9;
+    --vz-ink: #1F1F1F;
+    --vz-ink-muted: #444746;
+    --vz-border: #747775;
+    --vz-border-soft: #E0E2E0;
+    --vz-primary: #0B57D0;
+    --vz-primary-hover: #0842A0;
+    --vz-primary-tint: #D3E3FD;
+    --vz-plus: #C5221F;
+    --vz-plus-tint: #FCE8E6;
+    --vz-danger: #B3261E;
+    --vz-success: #146C2E;
+  }
+
+  .dark {
+    --vz-canvas: #111318;
+    --vz-surface: #1B1F27;
+    --vz-surface-subtle: #252A34;
+    --vz-ink: #E8EAED;
+    --vz-ink-muted: #A8B0BC;
+    --vz-border: #5E6470;
+    --vz-border-soft: #2E3440;
+    --vz-primary: #8AB4F8;
+    --vz-primary-hover: #AECBFA;
+    --vz-primary-tint: #004A77;
+    --vz-plus: #F28B82;
+    --vz-plus-tint: #3C1E1E;
+    --vz-danger: #F2B8B5;
+    --vz-success: #81C995;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--vz-canvas);
+    color: var(--vz-ink);
+  }
+
+  body {
+    font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background-color: var(--vz-canvas);
+    color: var(--vz-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: "Plus Jakarta Sans", "DM Sans", sans-serif;
+  }
+
+  code,
+  .font-mono {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  }
+
+  .dark body,
+  .dark p,
+  .dark span {
+    letter-spacing: 0.005em;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
