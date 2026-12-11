@@ -136,17 +136,38 @@ test('formatCompactCount formats counts cleanly in ID and EN', () => {
   assert.equal(formatCompactCount(1842, 'en'), '1.8K');
 });
 
-test('resolveDashboardAvatarUrl rewrites vzdashboard.internal origin to public myaccount.vz.gay', () => {
+test('resolveDashboardAvatarUrl rewrites vzdashboard.internal origin to public myaccount.vz.gay or local /api/avatar when AVATARS_R2 is bound', () => {
   assert.equal(
     resolveDashboardAvatarUrl(
       'https://vzdashboard.internal/api/avatar/sub-1/avatar.webp',
-      'https://myaccount.vz.gay'
+      'https://myaccount.vz.gay',
+      false
     ),
     'https://myaccount.vz.gay/api/avatar/sub-1/avatar.webp'
   );
   assert.equal(
-    resolveDashboardAvatarUrl('/api/avatar/sub-2/pic.png', 'https://myaccount.vz.gay'),
+    resolveDashboardAvatarUrl('/api/avatar/sub-2/pic.png', 'https://myaccount.vz.gay', false),
     'https://myaccount.vz.gay/api/avatar/sub-2/pic.png'
+  );
+  assert.equal(
+    resolveDashboardAvatarUrl(
+      'https://vzdashboard.internal/api/avatar/sub-1/avatar.webp',
+      'https://myaccount.vz.gay',
+      true
+    ),
+    '/api/avatar/sub-1/avatar.webp'
+  );
+  assert.equal(
+    resolveDashboardAvatarUrl(
+      'https://myaccount.vz.gay/api/avatar/sub-3/photo.jpg',
+      'https://myaccount.vz.gay',
+      true
+    ),
+    '/api/avatar/sub-3/photo.jpg'
+  );
+  assert.equal(
+    resolveDashboardAvatarUrl('/api/avatar/sub-2/pic.png', 'https://myaccount.vz.gay', true),
+    '/api/avatar/sub-2/pic.png'
   );
   assert.equal(resolveDashboardAvatarUrl('javascript:alert(1)'), null);
 });
@@ -219,5 +240,26 @@ test('mapVzDashboardPayload honors all privacy flags, searchEngineIndexed, 410 t
       ok.profile.avatarUrl,
       'https://myaccount.vz.gay/api/avatar/u1/av.jpg'
     );
+  }
+
+  const localEdge = mapVzDashboardPayload(
+    200,
+    {
+      ok: true,
+      profile: {
+        publicSlug: 'rina',
+        username: 'rina',
+        displayName: 'Rina Kusuma',
+        avatarUrl: 'https://vzdashboard.internal/api/avatar/u1/av.webp',
+        isPublic: true,
+      },
+    },
+    'rina',
+    'https://myaccount.vz.gay',
+    true
+  );
+  assert.equal(localEdge.status, 'ok');
+  if (localEdge.status === 'ok') {
+    assert.equal(localEdge.profile.avatarUrl, '/api/avatar/u1/av.webp');
   }
 });

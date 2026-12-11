@@ -26,7 +26,7 @@ export async function resolveWriteActor(
     ''
   ).trim();
 
-  if (userinfoUrl) {
+  if (cfEnv.VZACCOUNTS || userinfoUrl) {
     const authHeader = headers.get('authorization') || '';
     const match = /^Bearer\s+([^\s]+)$/i.exec(authHeader.trim());
     if (!match) {
@@ -34,7 +34,9 @@ export async function resolveWriteActor(
     }
 
     try {
-      const parsed = new URL(userinfoUrl);
+      const targetUrl =
+        userinfoUrl || 'https://accounts.vz.gay/api/auth/oauth2/userinfo';
+      const parsed = new URL(targetUrl);
       const isOfficialHost =
         parsed.protocol === 'https:' &&
         (parsed.hostname === 'accounts.vz.gay' ||
@@ -43,11 +45,17 @@ export async function resolveWriteActor(
         return { ok: false, status: 500, error: 'AUTH_CONFIG_INVALID' };
       }
 
-      const res = await fetch(parsed.toString(), {
-        method: 'GET',
-        headers: { Authorization: `Bearer ${match[1]}` },
-        signal: AbortSignal.timeout(5000),
-      });
+      const res = cfEnv.VZACCOUNTS
+        ? await cfEnv.VZACCOUNTS.fetch(parsed.toString(), {
+            method: 'GET',
+            headers: { Authorization: `Bearer ${match[1]}` },
+            signal: AbortSignal.timeout(5000),
+          })
+        : await fetch(parsed.toString(), {
+            method: 'GET',
+            headers: { Authorization: `Bearer ${match[1]}` },
+            signal: AbortSignal.timeout(5000),
+          });
 
       if (!res.ok) {
         return { ok: false, status: 401, error: 'INVALID_SESSION' };
@@ -67,8 +75,7 @@ export async function resolveWriteActor(
 
       if (
         options?.requiredOwnerSlug &&
-        authedHandle &&
-        authedHandle !== options.requiredOwnerSlug
+        (!authedHandle || authedHandle !== options.requiredOwnerSlug)
       ) {
         return { ok: false, status: 403, error: 'FORBIDDEN_OWNER_MISMATCH' };
       }

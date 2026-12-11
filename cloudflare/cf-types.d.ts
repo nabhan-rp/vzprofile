@@ -55,8 +55,12 @@ export interface VzProfileCfEnv {
   VZPROFILE_CACHE?: CfKVNamespace;
   /** R2 bucket for public cover banners and post photo attachments (supports direct URL streaming). */
   VZPROFILE_MEDIA?: CfR2Bucket;
+  /** Read-only shared R2 bucket (`vzaccounts-avatars`) for direct edge avatar delivery. */
+  AVATARS_R2?: CfR2Bucket;
   /** Read-only Service Binding to myaccount.vz.gay (vzdashboard) for core identity & privacy flags. */
   VZDASHBOARD?: CfFetcher;
+  /** Service Binding to accounts.vz.gay (vzaccounts) for zero-latency OIDC token verification. */
+  VZACCOUNTS?: CfFetcher;
   /** Server-only shared secret for X-VZ-Internal-Secret RPC calls to VZDASHBOARD. */
   INTERNAL_RPC_SECRET?: string;
   /** Canonical public origin (https://profile.vz.gay). */

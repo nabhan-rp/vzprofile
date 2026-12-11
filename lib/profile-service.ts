@@ -78,23 +78,35 @@ function getPublicMyAccountOrigin(): string {
 
 /**
  * Rewrites internal Service Binding avatar origins (https://vzdashboard.internal/api/avatar/...)
- * into browser-reachable public origins (https://myaccount.vz.gay/api/avatar/...).
+ * into either the local edge route (`/api/avatar/...`) when `AVATARS_R2` is bound on `vzprofile`,
+ * or the browser-reachable public `myaccount.vz.gay` origin otherwise.
  */
 export function resolveDashboardAvatarUrl(
   rawUrl: string | null | undefined,
-  publicOrigin = 'https://myaccount.vz.gay'
+  publicOrigin = 'https://myaccount.vz.gay',
+  preferLocalRoute = false
 ): string | null {
   if (!rawUrl || typeof rawUrl !== 'string') return null;
   const trimmed = rawUrl.trim();
   if (!trimmed) return null;
   if (trimmed.startsWith('/api/avatar/')) {
-    return `${publicOrigin.replace(/\/+$/, '')}${trimmed}`;
+    return preferLocalRoute
+      ? trimmed
+      : `${publicOrigin.replace(/\/+$/, '')}${trimmed}`;
   }
   const safe = sanitizeExternalUrl(trimmed);
   if (!safe) return null;
   try {
     const parsed = new URL(safe);
-    if (parsed.hostname.toLowerCase() === 'vzdashboard.internal') {
+    const host = parsed.hostname.toLowerCase();
+    if (
+      preferLocalRoute &&
+      parsed.pathname.startsWith('/api/avatar/') &&
+      (host === 'vzdashboard.internal' || host === 'myaccount.vz.gay')
+    ) {
+      return `${parsed.pathname}${parsed.search}`;
+    }
+    if (host === 'vzdashboard.internal') {
       return `${publicOrigin.replace(/\/+$/, '')}${parsed.pathname}${parsed.search}`;
     }
     return parsed.toString();
@@ -113,7 +125,8 @@ export function mapVzDashboardPayload(
   status: number,
   data: VzDashboardPublicPayload,
   cleanSlug: string,
-  myAccountOrigin = 'https://myaccount.vz.gay'
+  myAccountOrigin = 'https://myaccount.vz.gay',
+  preferLocalAvatarRoute = false
 ): PublicProfileLookupResult {
   if (status === 410 || data.error === 'SLUG_RETIRED') {
     return {
@@ -161,7 +174,8 @@ export function mapVzDashboardPayload(
 
   const resolvedAvatar = resolveDashboardAvatarUrl(
     remote.avatarUrl,
-    myAccountOrigin
+    myAccountOrigin,
+    preferLocalAvatarRoute
   );
   const resolvedEmail = remote.vzMail ?? remote.email ?? null;
 
@@ -348,7 +362,8 @@ async function fetchFromVzDashboard(
       response.status,
       data,
       cleanSlug,
-      getPublicMyAccountOrigin()
+      getPublicMyAccountOrigin(),
+      Boolean(cfEnv.AVATARS_R2)
     );
   } catch {
     return null;

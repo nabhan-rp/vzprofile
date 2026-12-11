@@ -48,7 +48,8 @@ export function ProfileAvatar({
   tone?: 'cobalt' | 'emerald' | 'amber' | 'crimson' | 'slate';
   className?: string;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const failed = Boolean(avatarUrl && failedUrl === avatarUrl);
 
   const dims: Record<'sm' | 'md' | 'lg' | 'xl', { box: string; px: number; text: string }> = {
     sm: { box: 'h-9 w-9', px: 36, text: 'text-xs' },
@@ -60,19 +61,33 @@ export function ProfileAvatar({
   const { box, px, text } = dims[size];
 
   if (avatarUrl && !failed) {
+    const isDynamicApiMedia = avatarUrl.startsWith('/api/');
     return (
       <div
         className={`relative z-10 ${box} shrink-0 overflow-hidden rounded-full bg-[#F0F4F9] dark:bg-[#252A34] ring-2 ring-white dark:ring-[#1B1F27] ${className}`}
       >
-        <Image
-          src={avatarUrl}
-          alt={name}
-          width={px}
-          height={px}
-          referrerPolicy="no-referrer"
-          onError={() => setFailed(true)}
-          className="h-full w-full object-cover"
-        />
+        {isDynamicApiMedia ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={avatarUrl}
+            alt={name}
+            width={px}
+            height={px}
+            referrerPolicy="no-referrer"
+            onError={() => setFailedUrl(avatarUrl)}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <Image
+            src={avatarUrl}
+            alt={name}
+            width={px}
+            height={px}
+            referrerPolicy="no-referrer"
+            onError={() => setFailedUrl(avatarUrl)}
+            className="h-full w-full object-cover"
+          />
+        )}
       </div>
     );
   }

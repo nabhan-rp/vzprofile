@@ -1,13 +1,17 @@
+#:schema node_modules/wrangler/config-schema.json
 # Cloudflare Workers deployment config for VZ Profile (profile.vz.gay)
 # Compatible with @opennextjs/cloudflare
 name = "vzprofile"
 main = ".open-next/worker.js"
-compatibility_date = "2025-05-01"
-compatibility_flags = ["nodejs_compat"]
+compatibility_date = "2026-03-01"
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 
 [assets]
 directory = ".open-next/assets"
 binding = "ASSETS"
+
+[observability]
+enabled = true
 
 [vars]
 APP_URL = "https://profile.vz.gay"
@@ -21,21 +25,38 @@ VZ_ACCOUNTS_USERINFO_URL = "https://accounts.vz.gay/api/auth/oauth2/userinfo"
 [[d1_databases]]
 binding = "VZPROFILE_DB"
 database_name = "vzprofile-db"
-database_id = "REPLACE_WITH_VZPROFILE_D1_DATABASE_ID"
+database_id = "5fd672a4-e1a0-4b2b-8e75-21cf6651a6c7"
 
 # 2. KV Namespace for Edge Profile Caching & Public REST API Rate Limiting
 [[kv_namespaces]]
 binding = "VZPROFILE_CACHE"
-id = "REPLACE_WITH_VZPROFILE_KV_NAMESPACE_ID"
+id = "9ca4db915c0e4933b1167bd6d8bbe2fd"
 
-# 3. R2 Bucket for Public Cover Banners & Post Media (Direct File & Direct URL-to-R2 Streaming)
+# 3. R2 Buckets
+#    - VZPROFILE_MEDIA: Public Cover Banners & Post Media (Direct File & Direct URL-to-R2 Streaming)
+#    - AVATARS_R2: Read-only access to shared ecosystem avatars (vzaccounts-avatars) for direct edge delivery
 [[r2_buckets]]
 binding = "VZPROFILE_MEDIA"
 bucket_name = "vzprofile-media"
 
-# 4. Read-Only Service Binding to myaccount.vz.gay (vzdashboard) for Core Identity & Privacy Flags
+[[r2_buckets]]
+binding = "AVATARS_R2"
+bucket_name = "vzaccounts-avatars"
+
+# 4. Internal Service Bindings (zero-latency Worker-to-Worker RPC)
+#    - WORKER_SELF_REFERENCE: Required by @opennextjs/cloudflare for internal self-reference routing
+#    - VZDASHBOARD: Read-only core identity & privacy flags from myaccount.vz.gay
+#    - VZACCOUNTS: Zero-latency OIDC session verification against accounts.vz.gay
+[[services]]
+binding = "WORKER_SELF_REFERENCE"
+service = "vzprofile"
+
 [[services]]
 binding = "VZDASHBOARD"
 service = "vzdashboard"
+
+[[services]]
+binding = "VZACCOUNTS"
+service = "vzaccounts"
 
 # Configure INTERNAL_RPC_SECRET via: npx wrangler secret put INTERNAL_RPC_SECRET
