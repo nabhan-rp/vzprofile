@@ -6,6 +6,11 @@ main = ".open-next/worker.js"
 compatibility_date = "2026-03-01"
 compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 
+# Dedicated Cloudflare Worker Custom Route for profile.vz.gay
+routes = [
+  { pattern = "profile.vz.gay/*", zone_name = "vz.gay" }
+]
+
 [assets]
 directory = ".open-next/assets"
 binding = "ASSETS"

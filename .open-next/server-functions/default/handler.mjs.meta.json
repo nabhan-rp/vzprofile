@@ -3271,12 +3271,12 @@
       "imports": [],
       "format": "cjs"
     },
-    ".open-next/server-functions/default/.next/server/app/api/v1/social/interact/route_client-reference-manifest.js": {
+    ".open-next/server-functions/default/.next/server/app/api/avatar/[sub]/[key]/route_client-reference-manifest.js": {
       "bytes": 6637,
       "imports": [],
       "format": "cjs"
     },
-    ".open-next/server-functions/default/.next/server/app/api/avatar/[sub]/[key]/route_client-reference-manifest.js": {
+    ".open-next/server-functions/default/.next/server/app/api/v1/social/interact/route_client-reference-manifest.js": {
       "bytes": 6637,
       "imports": [],
       "format": "cjs"
@@ -3355,14 +3355,14 @@
           "original": "/app/applet/.open-next/server-functions/default/.next/server/app/api/v1/media/upload-url/route_client-reference-manifest.js"
         },
         {
-          "path": ".open-next/server-functions/default/.next/server/app/api/v1/social/interact/route_client-reference-manifest.js",
-          "kind": "require-call",
-          "original": "/app/applet/.open-next/server-functions/default/.next/server/app/api/v1/social/interact/route_client-reference-manifest.js"
-        },
-        {
           "path": ".open-next/server-functions/default/.next/server/app/api/avatar/[sub]/[key]/route_client-reference-manifest.js",
           "kind": "require-call",
           "original": "/app/applet/.open-next/server-functions/default/.next/server/app/api/avatar/[sub]/[key]/route_client-reference-manifest.js"
+        },
+        {
+          "path": ".open-next/server-functions/default/.next/server/app/api/v1/social/interact/route_client-reference-manifest.js",
+          "kind": "require-call",
+          "original": "/app/applet/.open-next/server-functions/default/.next/server/app/api/v1/social/interact/route_client-reference-manifest.js"
         },
         {
           "path": ".open-next/server-functions/default/.next/server/app/api/v1/media/[...key]/route_client-reference-manifest.js",
@@ -7848,10 +7848,10 @@
         ".open-next/server-functions/default/.next/server/app/api/v1/media/upload-url/route_client-reference-manifest.js": {
           "bytesInOutput": 6175
         },
-        ".open-next/server-functions/default/.next/server/app/api/v1/social/interact/route_client-reference-manifest.js": {
+        ".open-next/server-functions/default/.next/server/app/api/avatar/[sub]/[key]/route_client-reference-manifest.js": {
           "bytesInOutput": 6123
         },
-        ".open-next/server-functions/default/.next/server/app/api/avatar/[sub]/[key]/route_client-reference-manifest.js": {
+        ".open-next/server-functions/default/.next/server/app/api/v1/social/interact/route_client-reference-manifest.js": {
           "bytesInOutput": 6123
         },
         ".open-next/server-functions/default/.next/server/app/api/v1/media/[...key]/route_client-reference-manifest.js": {
